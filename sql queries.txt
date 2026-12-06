@@ -1,0 +1,368 @@
+  PHASE 01:
+create database DBsahulat
+  go
+  use DBsahulat
+
+  SELECT DB_NAME() AS CurrentDatabase;
+  CREATE SCHEMA custoomer;
+GO
+
+CREATE SCHEMA bookiingg;
+GO
+
+CREATE SCHEMA proviider;
+GO
+
+CREATE SCHEMA fiinancee;
+GO
+
+CREATE SCHEMA cataloog;
+GO
+
+
+USE DBsahulat;
+
+SELECT TABLE_NAME
+FROM INFORMATION_SCHEMA.TABLES
+WHERE TABLE_TYPE = 'BASE TABLE';
+
+USE DBsahulat;
+
+SELECT
+    TABLE_NAME,
+    COLUMN_NAME,
+    DATA_TYPE
+FROM INFORMATION_SCHEMA.COLUMNS
+ORDER BY TABLE_NAME, ORDINAL_POSITION;
+
+USE DBsahulat;
+
+SELECT
+    COUNT(*) AS TotalRows,
+    COUNT(DISTINCT customer_id) AS UniqueIDs
+FROM[custoomer].[customers];
+
+--primarykey
+
+USE DBsahulat;
+GO
+
+SELECT
+    TABLE_NAME,
+    CONSTRAINT_NAME
+FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS
+WHERE CONSTRAINT_TYPE = 'PRIMARY KEY';
+
+
+--foreign key
+USE DBsahulat;
+GO
+
+ALTER TABLE [bookiingg].[bookings]
+ADD CONSTRAINT FK_bookings_customers
+FOREIGN KEY (customer_id)
+REFERENCES [custoomer].[customers](customer_id);
+
+--relationship
+USE DBsahulat;
+GO
+
+SELECT
+    TABLE_SCHEMA,
+    TABLE_NAME,
+    COLUMN_NAME,
+    DATA_TYPE,
+    CHARACTER_MAXIMUM_LENGTH
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE COLUMN_NAME = 'provider_id';
+
+--relationship booking and services
+USE DBsahulat;
+GO
+
+SELECT
+    TABLE_SCHEMA,
+    TABLE_NAME,
+    COLUMN_NAME,
+    DATA_TYPE,
+    CHARACTER_MAXIMUM_LENGTH
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE COLUMN_NAME = 'service_id';
+
+--relationship services and booking
+ALTER TABLE [bookiingg].[bookings]
+ADD CONSTRAINT FK_bookings_services
+FOREIGN KEY (service_id)
+REFERENCES [cataloog].[services](service_id);
+--relationship  provider and booking
+USE DBsahulat;
+GO
+
+SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME,
+       DATA_TYPE, CHARACTER_MAXIMUM_LENGTH
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE COLUMN_NAME = 'provider_id'
+
+
+--payment or booking
+USE DBsahulat;
+GO
+
+SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME,
+       DATA_TYPE, CHARACTER_MAXIMUM_LENGTH
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE COLUMN_NAME = 'provider_id';
+
+--connecton FK
+ALTER TABLE [fiinancee].[payments]
+alter column booking_id varchar(50)
+null;
+
+SELECT
+    TABLE_SCHEMA,
+    TABLE_NAME,
+    COLUMN_NAME,
+    DATA_TYPE,
+    CHARACTER_MAXIMUM_LENGTH,
+    NUMERIC_PRECISION,
+    NUMERIC_SCALE
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE COLUMN_NAME = 'booking_id';
+
+--reviews relationship
+USE DBsahulat;
+GO
+
+SELECT COLUMN_NAME
+FROM INFORMATION_SCHEMA.COLUMNS
+WHERE TABLE_SCHEMA = 'dbo'
+AND TABLE_NAME = 'reviews';
+
+
+--relationsnhip payments and booking
+USE DBsahulat;
+GO
+
+ALTER TABLE [fiinancee].[payments]
+ADD CONSTRAINT FK_payments_bookings
+FOREIGN KEY (booking_id)
+REFERENCES [bookingg].[bookings](booking_id);
+
+PHASE 03
+use DBsahulat
+go
+
+--question 01
+USE DBSahulat;
+GO
+
+SELECT
+    YEAR(booked_at) AS Booking_Year,
+    MONTH(booked_at) AS Booking_Month,
+    COUNT(*) AS Total_Bookings
+FROM bookiingg.bookings
+GROUP BY
+    YEAR(booked_at),
+    MONTH(booked_at)
+ORDER BY
+    Booking_Year,
+    Booking_Month;
+
+    --question02
+    USE DBSahulat;
+GO
+
+SELECT TOP 10
+    s.service_name,
+    SUM(p.amount_pkr) AS Total_Revenue
+FROM [cataloog].[services] s
+INNER JOIN[bookiingg].[bookings] b
+    ON s.service_id = b.service_id
+INNER JOIN [fiinancee].[payments] p
+    ON b.booking_id = p.booking_id
+GROUP BY s.service_name
+ORDER BY Total_Revenue DESC;
+
+--question 03
+USE DBSahulat;
+GO
+
+SELECT
+    status,
+    COUNT(*) AS Total_Bookings
+FROM [bookiingg].[bookings]
+GROUP BY status
+ORDER BY Total_Bookings DESC;
+
+--question 04
+
+SELECT
+    b.area,
+    COUNT(DISTINCT b.customer_id) AS Total_Customers,
+    SUM(p.amount_pkr) AS Total_Revenue
+FROM[bookiingg].[bookings]  b
+INNER JOIN [fiinancee].[payments] p
+    ON b.booking_id = p.booking_id
+GROUP BY b.area
+ORDER BY Total_Revenue DESC;
+
+--question05
+
+SELECT
+    s.category,
+    AVG(CAST(r.rating AS DECIMAL(10,2))) AS Average_Rating,
+    COUNT(r.review_id) AS Total_Reviews
+FROM [cataloog].[services] s
+INNER JOIN [bookiingg].[bookings] b
+    ON s.service_id = b.service_id
+INNER JOIN dbo.reviews r
+    ON b.booking_id = r.booking_id
+GROUP BY s.category
+HAVING COUNT(r.review_id) >= 50
+ORDER BY Average_Rating DESC;
+
+--question06
+
+SELECT
+   method,
+    COUNT(*) AS Total_Payments,
+    AVG(CAST(amount_pkr AS DECIMAL(10,2))) AS Average_Amount
+FROM[fiinancee].[payments] 
+GROUP BY method
+ORDER BY Total_Payments DESC;
+
+--question 07
+
+SELECT
+    area,
+    AVG(CAST(DATEDIFF(DAY, booked_at, [scheduled_for])
+        AS DECIMAL(10,2))) AS Average_Days
+FROM [bookiingg].[bookings]
+GROUP BY area
+ORDER BY Average_Days DESC;
+
+--question 08
+USE DBSahulat;
+GO
+
+WITH ProviderRevenue AS
+(
+    SELECT
+        b.provider_id,
+        SUM(p.amount_pkr) AS Total_Revenue
+    FROM [bookiingg].[bookings] b
+    INNER JOIN [fiinancee].[payments] p
+        ON b.booking_id = p.booking_id
+    GROUP BY b.provider_id
+),
+ProviderRatings AS
+(
+    SELECT
+        b.provider_id,
+        AVG(CAST(r.rating AS DECIMAL(10,2))) AS Average_Rating
+    FROM[bookiingg].[bookings]  b
+    INNER JOIN dbo.reviews r
+        ON b.booking_id = r.booking_id
+    GROUP BY b.provider_id
+)
+SELECT TOP 10
+    pr.provider_name,
+    rev.Total_Revenue,
+    rat.Average_Rating
+FROM [proviider].[providers] pr
+LEFT JOIN ProviderRevenue rev
+    ON pr.provider_id = rev.provider_id
+LEFT JOIN ProviderRatings rat
+    ON pr.provider_id = rat.provider_id
+ORDER BY rev.Total_Revenue DESC;
+
+--question 09
+
+WITH ProviderRevenue AS
+(
+    SELECT
+        b.provider_id,
+        SUM(p.amount_pkr) AS Total_Revenue
+    FROM [bookiingg].[bookings] b
+    INNER JOIN [fiinancee].[payments] p
+        ON b.booking_id = p.booking_id
+    GROUP BY b.provider_id
+),
+ProviderRatings AS
+(
+    SELECT
+        b.provider_id,
+        AVG(CAST(r.rating AS DECIMAL(10,2))) AS Average_Rating
+    FROM[bookiingg].[bookings]  b
+    INNER JOIN dbo.reviews r
+        ON b.booking_id = r.booking_id
+    GROUP BY b.provider_id
+)
+SELECT TOP 10
+    pr.provider_name,
+    rev.Total_Revenue,
+    rat.Average_Rating
+FROM [proviider].[providers] pr
+LEFT JOIN ProviderRevenue rev
+    ON pr.provider_id = rev.provider_id
+LEFT JOIN ProviderRatings rat
+    ON pr.provider_id = rat.provider_id
+ORDER BY rev.Total_Revenue DESC;
+
+--question 10
+
+WITH ServiceRevenue AS
+(
+    SELECT
+        b.area,
+        s.service_name,
+        SUM(p.amount_pkr) AS Total_Revenue
+    FROM [bookiingg].[bookings] b
+    INNER JOIN [cataloog].[services] s
+        ON b.service_id = s.service_id
+    INNER JOIN [fiinancee].[payments] p
+        ON b.booking_id = p.booking_id
+    GROUP BY
+        b.area,
+        s.service_name
+),
+RankedServices AS
+(
+    SELECT
+        area,
+        service_name,
+        Total_Revenue,
+        ROW_NUMBER() OVER
+        (
+            PARTITION BY area
+            ORDER BY Total_Revenue DESC
+        ) AS Service_Rank
+    FROM ServiceRevenue
+)
+SELECT *
+FROM RankedServices
+WHERE Service_Rank <= 3
+ORDER BY area, Service_Rank;
+
+--question 11
+
+SELECT
+    s.category,
+    AVG(CAST(b.quoted_price_pkr AS DECIMAL(10,2)))
+        AS Average_Quoted_Price
+FROM [cataloog].[services]s
+INNER JOIN[bookiingg].[bookings]  b
+    ON s.service_id = b.service_id
+GROUP BY s.category
+ORDER BY Average_Quoted_Price DESC;
+
+--question 12
+
+
+SELECT
+    customer_id,
+    COUNT(booking_id) AS Total_Bookings
+FROM [bookiingg].[bookings]
+GROUP BY customer_id
+HAVING COUNT(booking_id) > 10
+ORDER BY Total_Bookings DESC;
